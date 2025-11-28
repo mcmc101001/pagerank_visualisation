@@ -23,9 +23,10 @@ export default function ResultsView({ nodes, ranks }: ResultsViewProps) {
   const maxRank = Math.max(...ranks, 0.0001); // Avoid division by zero
 
   return (
-    <GlassPanel className="p-6 flex flex-col max-h-[40%] shrink-0">
+    <GlassPanel className="p-6 flex flex-col h-full min-h-0">
       <SectionHeader className="mb-4 shrink-0">PageRank Scores</SectionHeader>
-      <div className="flex flex-col gap-3 overflow-y-auto pr-2 custom-scrollbar min-h-0">
+      <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
+        <div className="flex flex-col gap-3">
         {sortedIndices.map((index) => {
           const node = nodes[index];
           const rank = ranks[index] || 0;
@@ -48,6 +49,7 @@ export default function ResultsView({ nodes, ranks }: ResultsViewProps) {
             </div>
           );
         })}
+        </div>
       </div>
     </GlassPanel>
   );

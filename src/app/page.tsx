@@ -4,9 +4,10 @@ import { useState, useCallback, useEffect } from 'react';
 import { Node, Edge, calculatePageRank } from '@/lib/pagerank';
 import GraphEditor from '@/components/GraphEditor';
 import ControlPanel from '@/components/ControlPanel';
-import MatrixView from '@/components/MatrixView';
 import ResultsView from '@/components/ResultsView';
+import MatrixView from '@/components/MatrixView';
 import GlassPanel from '@/components/ui/GlassPanel';
+import ResizablePanel from '@/components/ui/ResizablePanel';
 import Badge from '@/components/ui/Badge';
 
 export default function Home() {
@@ -23,8 +24,17 @@ export default function Home() {
   const [dampingFactor, setDampingFactor] = useState(0.85);
   const [iterations, setIterations] = useState(20);
   const [currentStep, setCurrentStep] = useState(0);
+  const [teleportSet, setTeleportSet] = useState<string[]>([]);
+  const [isPersonalized, setIsPersonalized] = useState(false);
 
-  const { ranks, history } = calculatePageRank(nodes, edges, dampingFactor, iterations);
+  const { ranks, history } = calculatePageRank(
+    nodes, 
+    edges, 
+    dampingFactor, 
+    iterations,
+    1e-6,
+    isPersonalized && teleportSet.length > 0 ? teleportSet : undefined
+  );
 
   const handleAddNode = useCallback((node: Node) => {
     setNodes((prev) => [...prev, node]);
@@ -92,6 +102,7 @@ export default function Home() {
           { source: 'node-4', target: 'node-1' }
         ];
         setDampingFactor(1);
+        setIsPersonalized(false);
         break;
     }
 
@@ -101,25 +112,32 @@ export default function Home() {
   }, []);
 
   return (
-    <main className="flex min-h-screen lg:h-screen flex-col p-4 lg:p-6 gap-6 bg-[#09090b] text-zinc-100 selection:bg-red-500/30 selection:text-red-200 overflow-y-auto lg:overflow-hidden font-sans">
-      <GlassPanel className="flex flex-col lg:flex-row justify-between items-start lg:items-center p-5 shrink-0 gap-4 lg:gap-0">
-        <div className="flex flex-col gap-0.5">
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 to-orange-500">PageRank</span>
-            <span className="font-light text-zinc-400">Visualizer</span>
-          </h1>
-          <p className="text-xs font-medium text-zinc-500 uppercase tracking-widest">Interactive Algorithm Demo</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-zinc-400 w-full lg:w-auto">
-          <Badge color="zinc">Click to Add</Badge>
-          <Badge color="blue">Drag to Move</Badge>
-          <Badge color="red">Shift+Drag to Link</Badge>
-        </div>
-      </GlassPanel>
+    <main className="flex flex-col h-screen bg-[#09090b] text-zinc-100 font-sans overflow-hidden">
+      {/* Header - Fixed height */}
+      <div className="shrink-0">
+        <GlassPanel className="mx-4 mt-4 mb-4 p-4">
+          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+            <div className="flex flex-col gap-0.5">
+              <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 to-orange-500">PageRank</span>
+                <span className="font-light text-zinc-400">Visualizer</span>
+              </h1>
+              <p className="text-xs font-medium text-zinc-500 uppercase tracking-widest">Interactive Algorithm Demo</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-zinc-400">
+              <Badge color="zinc">Click to Add</Badge>
+              <Badge color="blue">Drag to Move</Badge>
+              <Badge color="red">Shift+Drag to Link</Badge>
+            </div>
+          </div>
+        </GlassPanel>
+      </div>
 
-      <div className="flex flex-1 gap-6 flex-col lg:flex-row min-h-0">
-        <div className="flex-1 flex flex-col gap-6 min-h-0">
-          <GlassPanel className="flex-1 overflow-hidden relative group min-h-[50vh] lg:min-h-0 flex flex-col">
+      {/* Main Content - Takes remaining space */}
+      <div className="flex-1 flex flex-col lg:flex-row px-4 pb-4 overflow-hidden">
+        {/* Graph Editor - Takes remaining space */}
+        <div className="flex-1 flex flex-col min-h-0">
+          <GlassPanel className="flex-1 overflow-hidden relative">
             <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-[0.03] pointer-events-none"></div>
             <GraphEditor
               nodes={nodes}
@@ -132,22 +150,40 @@ export default function Home() {
               onRemoveEdge={handleRemoveEdge}
             />
           </GlassPanel>
-          <ControlPanel
-            dampingFactor={dampingFactor}
-            setDampingFactor={setDampingFactor}
-            iterations={iterations}
-            setIterations={setIterations}
-            currentStep={currentStep}
-            setCurrentStep={setCurrentStep}
-            maxSteps={history.length - 1}
-            onPresetSelect={handlePresetSelect}
-          />
         </div>
 
-        <div className="w-full lg:w-[420px] flex flex-col gap-6 h-auto lg:h-full lg:overflow-hidden pb-2">
-          <ResultsView nodes={nodes} ranks={history[Math.min(currentStep, history.length - 1)] || []} />
-          <MatrixView nodes={nodes} edges={edges} />
-        </div>
+        {/* Right Sidebar - Resizable */}
+        <ResizablePanel 
+          className="flex-shrink-0 overflow-y-auto"
+          initialWidth={400}
+          minWidth={400}
+        >
+          <div className="p-4 flex flex-col gap-4 h-full">
+            <ControlPanel
+              dampingFactor={dampingFactor}
+              setDampingFactor={setDampingFactor}
+              iterations={iterations}
+              setIterations={setIterations}
+              currentStep={currentStep}
+              setCurrentStep={setCurrentStep}
+              maxSteps={history.length - 1}
+              onPresetSelect={handlePresetSelect}
+              nodes={nodes}
+              teleportSet={teleportSet}
+              setTeleportSet={setTeleportSet}
+              isPersonalized={isPersonalized}
+              setIsPersonalized={setIsPersonalized}
+            />
+            <div className="flex-1 flex flex-col gap-4 min-h-0">
+              <div className="flex-1 min-h-0">
+                <ResultsView nodes={nodes} ranks={history[Math.min(currentStep, history.length - 1)] || []} />
+              </div>
+              <div className="flex-1 min-h-0">
+                <MatrixView nodes={nodes} edges={edges} />
+              </div>
+            </div>
+          </div>
+        </ResizablePanel>
       </div>
     </main>
   );

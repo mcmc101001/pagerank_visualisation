@@ -70,18 +70,24 @@ export function calculateTransitionMatrix(nodes: Node[], edges: Edge[]): Matrix 
 export function stepPageRank(
   currentRanks: number[],
   matrix: Matrix,
-  dampingFactor: number = 0.85
+  dampingFactor: number = 0.85,
+  teleportSet?: number[]
 ): number[] {
   const n = currentRanks.length;
   const newRanks = new Array(n).fill(0);
-  const teleportProb = (1 - dampingFactor) / n;
+  
+  // If teleport set is provided, use it for personalization
+  // Otherwise, use uniform distribution (original behavior)
+  const teleportProbs = teleportSet 
+    ? teleportSet.map(v => (1 - dampingFactor) * v)
+    : new Array(n).fill((1 - dampingFactor) / n);
 
   for (let i = 0; i < n; i++) {
     let sum = 0;
     for (let j = 0; j < n; j++) {
       sum += matrix[i][j] * currentRanks[j];
     }
-    newRanks[i] = dampingFactor * sum + teleportProb;
+    newRanks[i] = dampingFactor * sum + (teleportSet ? teleportProbs[i] : teleportProbs[0]);
   }
 
   return newRanks;
@@ -95,7 +101,8 @@ export function calculatePageRank(
   edges: Edge[],
   dampingFactor: number = 0.85,
   iterations: number = 100,
-  epsilon: number = 1e-6
+  epsilon: number = 1e-6,
+  teleportSet?: string[] // Array of node IDs in the teleport set
 ): { ranks: number[]; history: number[][] } {
   const n = nodes.length;
   if (n === 0) return { ranks: [], history: [] };
@@ -106,8 +113,20 @@ export function calculatePageRank(
   let ranks = new Array(n).fill(1 / n);
   const history: number[][] = [ranks];
 
+  // Convert teleport set node IDs to a probability distribution
+  let teleportDistribution: number[] | undefined;
+  if (teleportSet && teleportSet.length > 0) {
+    teleportDistribution = new Array(n).fill(0);
+    const teleportSize = teleportSet.length;
+    nodes.forEach((node, i) => {
+      if (teleportSet.includes(node.id)) {
+        teleportDistribution![i] = 1 / teleportSize;
+      }
+    });
+  }
+
   for (let iter = 0; iter < iterations; iter++) {
-    const newRanks = stepPageRank(ranks, matrix, dampingFactor);
+    const newRanks = stepPageRank(ranks, matrix, dampingFactor, teleportDistribution);
     history.push(newRanks);
 
     // Check convergence (Optional: commented out for visualization purposes to show full history)
